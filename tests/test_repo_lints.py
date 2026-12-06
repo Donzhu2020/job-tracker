@@ -23,7 +23,7 @@ LOCAL = {"common", "jobspy_scraper", "jsearch_scraper", "setup_config"}
 
 # Budgets (bytes). Raising one requires the ablation evidence described in
 # the PR that introduced this file; prefer adding a test or lint instead.
-BUDGETS = {"CLAUDE.md": 1200, "SKILL.md": 1600}
+BUDGETS = {"CLAUDE.md": 256, "SKILL.md": 1300}
 AGENT_DOCS = ["CLAUDE.md", "SKILL.md"]
 
 
@@ -100,4 +100,18 @@ def test_referenced_config_keys_exist():
                 for key in re.findall(r"`(search\.[a-z_]+|[a-z]+_[a-z_]+)`", text)
                 if (key.startswith("search.") or key in {"min_score", "search_provider"}
                     or key.endswith(("_path", "_key", "_vault"))) and key not in known]
+    assert not problems, "\n".join(problems)
+
+
+def test_skill_passes_config_to_scripts_that_load_it():
+    """Observed in the ablation: an agent ran `rerank.py prep` without --config and it
+    fell back to ~/.config/... . Any SKILL.md step invoking a script that loads config
+    must pass --config explicitly."""
+    skill = (REPO / "SKILL.md").read_text()
+    problems = []
+    for line in skill.splitlines():
+        for script in re.findall(r"\b([a-z_]+\.py)\b", line):
+            src = next(SCRIPTS.rglob(script)).read_text()
+            if "load_config(" in src and '"--config"' in src and "--config" not in line:
+                problems.append(f"SKILL.md: `{script}` step lacks --config: {line.strip()}")
     assert not problems, "\n".join(problems)
