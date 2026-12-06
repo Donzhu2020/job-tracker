@@ -94,7 +94,6 @@ def _format_salary(row) -> str:
         min_amt = row.get("min_amount")
         max_amt = row.get("max_amount")
         interval = row.get("interval") or ""
-        currency = row.get("currency") or "USD"
 
         if min_amt and max_amt:
             return f"${int(min_amt):,}–${int(max_amt):,} {interval}".strip()

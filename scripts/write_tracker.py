@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from common.config import load_config
+from common.paths import tracker_snapshot_path
 
 DEFAULT_MIN_SCORE = 70
 
@@ -29,8 +30,8 @@ def _score(job: dict) -> int:
     return job.get("final_score", job.get("match_score", 0))
 
 
-def build_tracker(jobs: list[dict], min_score: int, day: str) -> tuple[str, int]:
-    """Return (markdown content, number of jobs included)."""
+def build_tracker(jobs: list[dict], min_score: int, day: str) -> tuple[str, list[dict]]:
+    """Return (markdown content, included jobs in row order: row #i == rows[i-1])."""
     filtered = [j for j in jobs if _score(j) > min_score]
     has_ai = any("ai_score" in j for j in jobs)
 
@@ -66,7 +67,7 @@ def build_tracker(jobs: list[dict], min_score: int, day: str) -> tuple[str, int]
             lines.append(
                 f"| {i} | {score} | {title} | {company} | {salary} | {remote} | {source} | [Apply]({url}) |"
             )
-    return "\n".join(lines) + "\n", len(filtered)
+    return "\n".join(lines) + "\n", filtered
 
 
 def main():
@@ -105,9 +106,14 @@ def main():
     with open(Path(args.input).expanduser()) as f:
         jobs = json.load(f)
 
-    content, count = build_tracker(jobs, min_score, today)
+    content, rows = build_tracker(jobs, min_score, today)
     tracker_path.write_text(content)
-    print(f"Saved {count} jobs (score > {min_score}) to {tracker_path}")
+    snapshot = tracker_snapshot_path(today)
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
+    snapshot.write_text(json.dumps(rows, indent=2, default=str))
+    print(f"Saved {len(rows)} jobs (score > {min_score}) to {tracker_path}")
+    print("STOP: ask the user which row numbers they want cover letters for. "
+          "Only after they answer: generate_cover_letters.py --indices \"<their numbers>\"")
 
 
 if __name__ == "__main__":

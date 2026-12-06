@@ -3,7 +3,7 @@
 set -e
 
 VENV_DIR="$HOME/.venv/job-hunter"
-SKILL_DIR="$HOME/.claude/skills/job-hunter"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Setting up Job Hunter virtual environment..."
 

@@ -49,7 +49,6 @@ def _format_salary(job: dict) -> str:
         min_s = job.get("job_min_salary")
         max_s = job.get("job_max_salary")
         period = (job.get("job_salary_period") or "").lower()
-        currency = job.get("job_salary_currency") or "USD"
 
         period_label = {"year": "yr", "hour": "hr", "month": "mo"}.get(period, period)
 
