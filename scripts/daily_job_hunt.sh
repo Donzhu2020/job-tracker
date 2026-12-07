@@ -6,12 +6,10 @@ set -e
 set -o pipefail
 
 LOG_FILE="$HOME/.job-hunter.log"
-SCRIPTS_DIR="$HOME/.claude/skills/job-hunter/scripts"
-PYTHON="$HOME/.venv/job-hunter/bin/python3"
-CONFIG="$HOME/.config/job-hunter/config.json"
-VAULT=$(python3 -c "import json; print(json.load(open('$CONFIG'))['obsidian_vault'])" 2>/dev/null)
+SCRIPTS_DIR="${SCRIPTS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+PYTHON="${PYTHON:-$HOME/.venv/job-hunter/bin/python3}"
+CONFIG="${CONFIG:-$HOME/.config/job-hunter/config.json}"
 TODAY=$(date '+%Y-%m-%d')
-TRACKER="$VAULT/Job Tracker - $TODAY.md"
 
 SCRAPED=$(mktemp /tmp/scraped_jobs.XXXXXX.json)
 SCORED=$(mktemp /tmp/scored_jobs.XXXXXX.json)

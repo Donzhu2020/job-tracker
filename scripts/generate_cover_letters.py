@@ -2,9 +2,13 @@
 """
 Generate cover letters for job matches with dated organization.
 
+Only run after the user has picked tracker row numbers. Indices are 1-based
+tracker rows; by default they are resolved against today's tracker snapshot
+(written by write_tracker.py), so they always match the rows the user saw.
+
 Usage:
-    python generate_cover_letters.py --jobs scored_jobs.json --config ~/.config/job-hunter/config.json
-    python generate_cover_letters.py --jobs scored_jobs.json --top 10
+    python generate_cover_letters.py --indices "1,3"
+    python generate_cover_letters.py --indices "2" --date 2026-02-28
 """
 
 import argparse
@@ -16,7 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from common.config import load_config, get_user_info
+from common.config import get_user_info, load_config
+from common.paths import tracker_snapshot_path
 
 
 def clean_description(text: str) -> str:
@@ -135,12 +140,13 @@ Sincerely,
 
 def main():
     parser = argparse.ArgumentParser(description='Generate cover letters for job matches')
-    parser.add_argument('--jobs', required=True, help='Path to scored jobs JSON file')
+    parser.add_argument('--indices', required=True,
+                        help='Comma-separated 1-based tracker row numbers the user selected, e.g. "1,3"')
+    parser.add_argument('--date', default=datetime.now().strftime('%Y-%m-%d'),
+                        help='Tracker date whose rows --indices refer to (default: today)')
+    parser.add_argument('--jobs', help='Explicit jobs JSON (default: tracker snapshot for --date)')
     parser.add_argument('--config', default='~/.config/job-hunter/config.json',
-                       help='Path to config file')
-    parser.add_argument('--top', type=int, default=5,
-                       help='Number of top jobs to generate cover letters for (ignored if --indices is set)')
-    parser.add_argument('--indices', help='Comma-separated 1-based indices to generate, e.g. "1,3,5"')
+                        help='Path to config file')
     parser.add_argument('--output-dir', help='Override output directory')
 
     args = parser.parse_args()
@@ -156,18 +162,29 @@ def main():
     # Create dated subfolder for this run
     today = datetime.now().strftime('%Y-%m-%d')
     output_dir = output_base / today
-    output_dir.mkdir(parents=True, exist_ok=True)
 
-    with open(Path(args.jobs).expanduser()) as f:
+    jobs_path = Path(args.jobs).expanduser() if args.jobs else tracker_snapshot_path(args.date)
+    if not jobs_path.exists():
+        print(f"Error: {jobs_path} not found. Run write_tracker.py first (or pass --jobs).",
+              file=sys.stderr)
+        sys.exit(1)
+    with open(jobs_path) as f:
         jobs = json.load(f)
 
-    if args.indices:
-        selected_indices = [int(i.strip()) - 1 for i in args.indices.split(',')]
-        jobs_to_process = [jobs[i] for i in selected_indices if 0 <= i < len(jobs)]
-    else:
-        jobs_to_process = jobs[:min(args.top, len(jobs))]
+    try:
+        selected = [int(i.strip()) for i in args.indices.split(',') if i.strip()]
+    except ValueError:
+        print(f"Error: --indices must be comma-separated integers, got {args.indices!r}",
+              file=sys.stderr)
+        sys.exit(2)
+    bad = [i for i in selected if not 1 <= i <= len(jobs)]
+    if bad or not selected:
+        print(f"Error: row(s) {bad or args.indices} out of range 1..{len(jobs)}", file=sys.stderr)
+        sys.exit(2)
+    jobs_to_process = [jobs[i - 1] for i in selected]
 
     num_letters = len(jobs_to_process)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Generating {num_letters} cover letters in {output_dir}/")
 

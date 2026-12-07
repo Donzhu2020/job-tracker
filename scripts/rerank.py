@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from common.config import load_config
 from common.job_scoring import load_resume_text
+from common.schema import AI_REASON_MAX
 
 DEFAULT_TOP = 30
 RESUME_CHARS = 4000
@@ -93,8 +94,11 @@ def cmd_prep(args) -> None:
         "Write a JSON file mapping every job id above to its score:",
         "",
         "```json",
-        '{"<id>": {"ai_score": 0-100, "ai_reason": "<one line, max 80 chars>"}}',
+        f'{{"<id>": {{"ai_score": <int 0-100>, "ai_reason": "<one line, max {AI_REASON_MAX} chars>"}}}}',
         "```",
+        "",
+        f"Then run: rerank.py apply -i {args.input} -r <scores.json> --top {args.top}",
+        "(apply rejects missing/unknown ids, non-integer scores and long reasons).",
     ]
 
     out = "\n".join(lines)
@@ -107,20 +111,59 @@ def cmd_prep(args) -> None:
         print(out)
 
 
+def validate_scores(jobs: list[dict], scores: dict, top: int) -> list[str]:
+    """Return problems with an AI scores file; empty list means it is valid.
+
+    Enforces the contract stated in the packet: every packet job (top-N by
+    keyword score) is scored, no unknown ids, integer 0-100, short reason.
+    """
+    problems = []
+    if not isinstance(scores, dict):
+        return ["scores file must be a JSON object mapping job id -> {ai_score, ai_reason}"]
+    by_keyword = sorted(jobs, key=lambda j: j.get("match_score", 0), reverse=True)
+    packet_ids = {j.get("id", "") for j in by_keyword[:top]}
+    known_ids = {j.get("id", "") for j in jobs}
+    missing = sorted(packet_ids - set(scores))
+    if missing:
+        problems.append(f"{len(missing)} packet job id(s) have no score: {', '.join(missing)}")
+    for job_id, entry in scores.items():
+        if job_id not in known_ids:
+            problems.append(f"unknown job id {job_id!r} (not in {top}-job packet input)")
+            continue
+        if not isinstance(entry, dict):
+            problems.append(f"{job_id}: value must be an object with ai_score and ai_reason")
+            continue
+        ai = entry.get("ai_score")
+        if isinstance(ai, bool) or not isinstance(ai, int) or not 0 <= ai <= 100:
+            problems.append(f"{job_id}: ai_score must be an integer 0-100, got {ai!r}")
+        reason = entry.get("ai_reason")
+        if not isinstance(reason, str) or not reason.strip():
+            problems.append(f"{job_id}: ai_reason must be a non-empty string")
+        elif len(reason) > AI_REASON_MAX:
+            problems.append(f"{job_id}: ai_reason is {len(reason)} chars (max {AI_REASON_MAX})")
+    return problems
+
+
 def cmd_apply(args) -> None:
     with open(Path(args.input).expanduser()) as f:
         jobs = json.load(f)
     with open(Path(args.scores).expanduser()) as f:
         scores = json.load(f)
 
+    problems = validate_scores(jobs, scores, args.top)
+    if problems:
+        print("Scores file rejected — fix these and re-run apply:", file=sys.stderr)
+        for p in problems:
+            print(f"  - {p}", file=sys.stderr)
+        sys.exit(2)
+
     applied = 0
     for job in jobs:
         entry = scores.get(job.get("id", ""))
-        if entry and isinstance(entry.get("ai_score"), (int, float)):
-            ai = max(0, min(100, int(entry["ai_score"])))
-            job["ai_score"] = ai
-            job["ai_reason"] = str(entry.get("ai_reason", ""))[:120]
-            job["final_score"] = ai
+        if entry:
+            job["ai_score"] = entry["ai_score"]
+            job["ai_reason"] = entry["ai_reason"]
+            job["final_score"] = entry["ai_score"]
             applied += 1
         else:
             job["final_score"] = job.get("match_score", 0)
@@ -130,6 +173,7 @@ def cmd_apply(args) -> None:
     output_path = Path(args.output or args.input).expanduser()
     output_path.write_text(json.dumps(jobs, indent=2, default=str))
     print(f"Applied AI scores to {applied}/{len(jobs)} jobs; re-sorted by final_score → {output_path}")
+    print(f"Next: write_tracker.py -i {output_path} --config <config>")
 
 
 def main():
@@ -148,6 +192,8 @@ def main():
     apply_p.add_argument("--input", "-i", required=True, help="Scored jobs JSON")
     apply_p.add_argument("--scores", "-r", required=True, help="JSON of id → {ai_score, ai_reason}")
     apply_p.add_argument("--output", "-o", help="Output path (default: overwrite input)")
+    apply_p.add_argument("--top", type=int, default=DEFAULT_TOP,
+                         help=f"Packet size used in prep; all of these must be scored (default {DEFAULT_TOP})")
     apply_p.set_defaults(func=cmd_apply)
 
     args = parser.parse_args()
