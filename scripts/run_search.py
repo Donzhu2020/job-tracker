@@ -2,9 +2,11 @@
 """
 Job Search CLI - Search for jobs and output JSON.
 
-Supports two providers:
+Supports these providers:
   - jobspy  (default): LinkedIn guest API — no API key required, free
   - jsearch:           JSearch RapidAPI  — 200 free requests/month, Google Jobs aggregator
+  - thejobsapi-demo:   Shared US sample, no key required (manual only)
+  - thejobsapi:        Full US search with THEJOBSAPI_KEY (manual only)
 
 Usage:
     python run_search.py -o /tmp/jobs.json
@@ -29,7 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description="Search for jobs")
     parser.add_argument("--config", default="~/.config/job-hunter/config.json",
                         help="Path to config file")
-    parser.add_argument("--provider", choices=["jobspy", "jsearch"],
+    parser.add_argument("--provider", choices=["jobspy", "jsearch", "thejobsapi-demo", "thejobsapi"],
                         help="Search provider (overrides config search_provider)")
     parser.add_argument("--keywords", nargs="+", help="Override search keywords")
     parser.add_argument("--location", help="Override job location")
@@ -50,7 +52,14 @@ def main():
         skip_seen=not args.include_seen,
     )
 
-    if provider == "jsearch":
+    if provider in {"thejobsapi-demo", "thejobsapi"}:
+        from thejobsapi_scraper import scrape_jobs
+
+        try:
+            jobs = scrape_jobs(**common_kwargs, demo=provider == "thejobsapi-demo")
+        except (RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif provider == "jsearch":
         from jsearch_scraper import scrape_jobs as jsearch_scrape
         jobs = jsearch_scrape(**common_kwargs)
     else:

@@ -71,6 +71,25 @@ bash ~/.claude/skills/job-hunter/scripts/daily_job_hunt.sh
 
 ## Full Workflow
 
+### Manual US search with The [Jobs API](https://thejobsapi.com/)
+
+Try the shared sample of 500 US jobs, updated daily at midnight UTC. This command
+needs no API key. It uses your existing config and writes a file for the scoring step.
+
+```bash
+python scripts/run_search.py --provider thejobsapi-demo --keywords engineer --location "" -o jobs.json
+```
+
+For full US search, set `THEJOBSAPI_KEY` in your environment and use
+`--provider thejobsapi`. Each keyword searches job titles and counts against your
+account. Each search reads up to `max_results_per_query` postings (default 10,
+maximum 100) across at most three requests. The sample has no date filter. Full
+search supports day, week and month windows. As with JSearch, year searches all dates.
+
+Use a US city like `Austin, TX` or pass `--location ""` to clear the configured city.
+Both modes respect the remote filter and skip previously seen jobs. These options
+are CLI-only. The daily schedule and default provider stay the same.
+
 ### 1. Search — JobSpy (daily) + JSearch (every 2 days)
 
 **JobSpy** hits LinkedIn's undocumented public guest API — no login, no API key, returns full job descriptions (~60 results/run).
@@ -198,6 +217,7 @@ rm ~/.job-hunter-jsearch-last-run
 |--------|---------|
 | `scripts/jobspy_scraper.py` | LinkedIn/Indeed via guest API (no key) |
 | `scripts/jsearch_scraper.py` | Google Jobs via RapidAPI |
+| `scripts/thejobsapi_scraper.py` | Manual US job search with The Jobs API |
 | `scripts/run_search.py` | Provider-switching search CLI |
 | `scripts/score_jobs.py` | Score jobs against resume (keyword-based) |
 | `scripts/rerank.py` | Prep/apply AI re-ranking by Claude (interactive runs) |

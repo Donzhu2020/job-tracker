@@ -19,7 +19,7 @@ from conftest import REPO, SCRIPTS
 # import name -> distribution name in requirements.txt
 IMPORT_TO_DIST = {"jobspy": "python-jobspy", "docx": "python-docx", "PyPDF2": "PyPDF2",
                   "httpx": "httpx", "dateutil": "python-dateutil", "pandas": "python-jobspy"}
-LOCAL = {"common", "jobspy_scraper", "jsearch_scraper", "setup_config"}
+LOCAL = {"common", "jobspy_scraper", "jsearch_scraper", "thejobsapi_scraper", "setup_config"}
 
 # Budgets (bytes). Raising one requires the ablation evidence described in
 # the PR that introduced this file; prefer adding a test or lint instead.
