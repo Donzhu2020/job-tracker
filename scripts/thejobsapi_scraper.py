@@ -17,6 +17,9 @@ def _text(value):
 def _salary(value):
     if not isinstance(value, dict) or not value.get("currency") or not value.get("period"):
         return ""
+    high = value.get("max")
+    if not value.get("min") and isinstance(high, (float, int)) and high > 0:
+        return f"{value['currency']} up to {high} / {value['period']}"
     amounts = [str(value[k]) for k in ("min", "max") if isinstance(value.get(k), (float, int))]
     return f"{value['currency']} {'-'.join(amounts)} / {value['period']}" if amounts else ""
 

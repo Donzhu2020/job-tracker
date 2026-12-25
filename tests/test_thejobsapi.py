@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from thejobsapi_scraper import scrape_jobs
+from thejobsapi_scraper import _salary, scrape_jobs
 
 from common.schema import RAW_JOB_KEYS
 
@@ -9,6 +9,12 @@ JOB = {
     "description_text": "Build software.", "locations": [{"label": "Austin, TX"}],
     "posted_at": "2026-01-01T12:00:00Z", "salary": {"min": 35, "currency": "USD", "period": "HOUR"},
 }
+
+
+def test_weekly_upper_bound():
+    pay = {"currency": "USD", "period": "WEEK", "max": 1200}
+    assert _salary({**pay, "min": 0}) == "USD up to 1200 / WEEK"
+    assert _salary({**pay, "min": 900}) == "USD 900-1200 / WEEK"
 
 
 @pytest.fixture
